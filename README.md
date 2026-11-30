@@ -74,4 +74,3 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Known Bug:
 
 ## road map
-- Improve import feedback. Summarize which files were imported, replaced, skipped, or rejected—and why—rather than showing only totals.
