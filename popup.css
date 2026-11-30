@@ -1,26 +1,30 @@
 body{
-    width:320px;
-    padding:16px;
+    width:300px;
+    box-sizing:border-box;
+    padding:10px;
     margin:0;
     font-family:"Segoe UI",sans-serif;
     background:#f8fafc;
 }
 
 h3{
-    margin:0 0 16px;
+    margin:0 0 10px;
     text-align:center;
     color:#1e293b;
+    font-size:16px;
 }
 
 button{
     border:none;
-    border-radius:8px;
+    border-radius:6px;
     background:#475569;
     color:white;
     font-weight:600;
     cursor:pointer;
     transition:all .15s ease;
-    padding:8px 6px;
+    padding:6px 7px;
+    font-size:11px;
+    line-height:1.2;
 }
 
 button:hover{
@@ -34,24 +38,32 @@ button:active{
 pre{
     background:white;
     border:1px solid #e2e8f0;
-    border-radius:8px;
-    padding:10px;
-    max-height:250px;
+    border-radius:6px;
+    padding:8px;
+    max-height:200px;
     overflow:auto;
-    font-size:12px;
-    margin-top:12px;
+    font-size:11px;
+    margin-top:8px;
 }
+
+h4{
+    margin:10px 0 6px;
+    color:#334155;
+    font-size:12px;
+}
+
 .toolRow{
     display:flex;
-    gap:8px;
-    margin-bottom:12px;
+    gap:5px;
+    margin-bottom:7px;
 }
 
 .toolRow button{
     flex:1;
     margin-bottom:0;
     min-width:0;
-    font-size:12px;
+    padding:6px 3px;
+    font-size:10px;
 }
 
 .primaryActions button{
@@ -63,7 +75,7 @@ pre{
 }
 
 .utilityActions{
-    margin-bottom:16px;
+    margin-bottom:10px;
 }
 
 .utilityActions button{
@@ -75,10 +87,11 @@ pre{
 }
 
 .infoBox{
-    margin:8px 0;
-    padding:8px;
-    border-radius:4px;
+    margin:6px 0;
+    padding:7px;
+    border-radius:5px;
     background:#f0f8ff;
+    font-size:11px;
 }
 
 .scanResultRow{
@@ -95,7 +108,7 @@ pre{
 
 .scanHtmlPreview{
     margin:2px 0;
-    max-height:150px;
+    max-height:120px;
     overflow:auto;
     white-space:pre-wrap;
     word-break:break-word;
@@ -104,21 +117,26 @@ pre{
 .listRow{
     display:flex;
     align-items:center;
-    gap:6px;
-    margin-bottom:4px;
+    gap:4px;
+    margin-bottom:3px;
 }
 
 .listRowContent {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 5px;
     width: 100%;
 }
 
+.listRow button{
+    padding:5px 6px;
+    font-size:10px;
+}
+
 .loadedTestCase{
-    padding:4px;
+    padding:3px;
     border:1px solid #86efac;
-    border-radius:8px;
+    border-radius:6px;
     background:#f0fdf4;
 }
 
@@ -130,10 +148,10 @@ pre{
     display:none;
     align-items:center;
     border-radius:999px;
-    padding:3px 7px;
+    padding:2px 5px;
     background:#dcfce7;
     color:#166534;
-    font-size:10px;
+    font-size:9px;
     font-weight:700;
 }
 

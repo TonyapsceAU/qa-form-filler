@@ -74,3 +74,17 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Known Bug:
 
 ## road map
+
+
+### ideas 
+Restore the active test case when the popup reopens. The current “Loaded” state is held in popup memory, which resets when the popup closes. Persist the active test-case name and reload its data on startup, so the highlight and Fill buttons remain ready without importing again.
+
+Make Fill actions safer. Before filling, show a short confirmation such as “Fill 3 sheets / 128 fields?” This helps prevent accidentally filling the wrong form or dataset.
+
+Show action status and prevent duplicate clicks. Disable the clicked button while an operation is running, and show a clear success or error result when it finishes. For longer operations, include a Cancel option where feasible.
+
+Add search to Saved Test Cases and Support Files. This will be helpful once those lists grow beyond a few entries.
+
+Improve import feedback. Summarize which files were imported, replaced, skipped, or rejected—and why—rather than showing only totals.
+
+Add a “Clear loaded test case” action. It would make it clear when no data is selected and prevent users from filling with an unintended dataset.

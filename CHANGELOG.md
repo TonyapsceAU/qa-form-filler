@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.9 - Compact popup controls
+
+### Improved
+
+- Reduce popup width, padding, button labels, and section spacing for a more compact layout.
+
 ## v2.0.8 - Prioritize export and import actions
 
 ### Improved
