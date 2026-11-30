@@ -40,7 +40,12 @@ async function renderTestCaseList(){
 
 function createTestCaseRow(testCase){
     const row = document.createElement("div");
-    row.className = "listRow";
+    const isLoaded = testCase.fileName === loadedFileName;
+    row.className = isLoaded ? "listRow loadedTestCase" : "listRow";
+    row.dataset.fileName = testCase.fileName;
+    if (isLoaded){
+        row.setAttribute("aria-current","true");
+    }
     row.innerHTML = `
         <div class="listRowContent">
             <button
@@ -54,6 +59,8 @@ function createTestCaseRow(testCase){
                 ${testCase.fileName}
             </span>
 
+            <span class="loadedBadge">Loaded</span>
+
             <button class="delete-test-case deleteButton">
                 🗑
             </button>
@@ -61,8 +68,9 @@ function createTestCaseRow(testCase){
     `;
     const loadButton = row.querySelector(".load-test-case");
     loadButton.addEventListener(
-        "click",() => {
+        "click",async () => {
             loadTestCase(testCase);
+            await renderTestCaseList();
         }
     );
 
@@ -85,6 +93,7 @@ function loadTestCase(testCase){
     console.log("[TEST CASE] Loaded:",testCase.fileName);
     loadedImportRows = testCase.importRows;
     loadedFileName = testCase.fileName;
+    localStorage.setItem("loadedFile",loadedFileName);
     console.log("[TEST CASE] Loaded Rows:",loadedImportRows);
     const totalRows = 
         loadedImportRows.length? loadedImportRows.reduce((sum,page) => 

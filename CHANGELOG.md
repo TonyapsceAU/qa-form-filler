@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.8 - Prioritize export and import actions
+
+### Improved
+
+- Place export and import controls in the primary popup action row, with scan and highlight tools in a separate horizontal row.
+- Highlight the active saved test case after loading it or importing it.
+
 ## v2.0.7 - Include Annex section pages
 
 ### Fixed
