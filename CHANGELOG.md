@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.13 - Summarize form-fill results
+
+### Improved
+
+- Show a post-fill report with filled, replaced, skipped, and rejected fields, including reasons and attached-file names where available.
+- Report partial completion and operation errors without a second generic completion alert.
+
 ## v2.0.12 - Cancel long-running operations
 
 ### Improved

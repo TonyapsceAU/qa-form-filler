@@ -84,6 +84,7 @@ const FIELD_LABEL_MAP = {
 
 // Overlay
 const IMPORT_OVERLAY_ID = "qa-import-overlay";
+const IMPORT_RESULT_REPORT = false;
 
 // Debug Settings
 const DEBUG = {
