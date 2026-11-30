@@ -26,11 +26,17 @@ async function exportAllToExcel(){
     showProgressOverlay("Preparing export...");
     try{
         await new Promise(resolve => setTimeout(resolve,50));
+        if (isOperationCancelled()){
+            return;
+        }
         const menuButton = findMenuButton();
         if(menuButton){//menu button only apper outside
             if(DEBUG.EXPORT){console.log(menuButton);}
             updateOperationProgress(0,1,"Opening form navigation...");
             await clickMenuButton();//navigate to main manue
+        }
+        if (isOperationCancelled()){
+            return;
         }
         const pages = getAllPages(getNavigationInfo());
         if (!pages.length){
@@ -40,6 +46,9 @@ async function exportAllToExcel(){
         console.log("[EXPORT]","Pages:",pages);
         updateOperationProgress(0,pages.length,`Navigating to ${pages[0].title}...`);
         const firstPageOpened = await openPage(pages[0].title);
+        if (isOperationCancelled()){
+            return;
+        }
         if (!firstPageOpened){
             throw new Error(`Unable to open page "${pages[0].title}" during export.`);
         }
@@ -47,6 +56,9 @@ async function exportAllToExcel(){
         const pageData = [];
         const workbook = XLSX.utils.book_new();
         for(let index = 0; index < pages.length; index++){
+            if (isOperationCancelled()){
+                return;
+            }
             const page = pages[index];
             updateOperationProgress(index,pages.length,`Exporting page ${index + 1}/${pages.length}: ${page.title}`);
             const formData = collectFormData();
@@ -63,12 +75,21 @@ async function exportAllToExcel(){
             if(index < pages.length - 1){
                 updateOperationProgress(index + 1,pages.length,`Navigating to page ${index + 2}/${pages.length}: ${pages[index + 1].title}`);
                 const nextPageOpened = await clickNextPage();
+                if (isOperationCancelled()){
+                    return;
+                }
                 if (!nextPageOpened){
                     throw new Error(`Unable to continue from page "${page.title}" during export.`);
                 }
                 await confirmPageChange();
+                if (isOperationCancelled()){
+                    return;
+                }
                 await waitForPageRender();
             }
+        }
+        if (isOperationCancelled()){
+            return;
         }
         if (!workbook.Workbook) {
             workbook.Workbook = {};
@@ -81,15 +102,19 @@ async function exportAllToExcel(){
         updateOperationProgress(pages.length,pages.length,"Saving exported workbook...");
         const defaultFileName = `QA_${new Date().toISOString().slice(0,10)}`;
         const inputFileName = prompt("Enter file name:",defaultFileName);
-        if (!inputFileName){
+        if (!inputFileName || isOperationCancelled()){
             return;
         }
         const fileName = inputFileName.endsWith(".xlsx")? inputFileName: `${inputFileName}.xlsx`;
         XLSX.writeFile(workbook,fileName);
         console.log("[EXPORT] Complete");
     }finally{
+        const wasCancelled = isOperationCancelled();
         hideImportOverlay();
         console.groupEnd();
+        if (wasCancelled){
+            alert("Export cancelled. No workbook was saved.");
+        }
     }
 }
 
@@ -108,6 +133,9 @@ async function exportToExcel(){
     showProgressOverlay("Preparing export...");
     try{
         await new Promise(resolve => setTimeout(resolve,50));
+        if (isOperationCancelled()){
+            return;
+        }
         updateOperationProgress(0,1,"Collecting form data...");
         const formData = collectFormData();
         console.log("Fields Found:",formData.length);
@@ -163,15 +191,19 @@ async function exportToExcel(){
         updateOperationProgress(1,1,"Saving exported workbook...");
         const defaultFileName = `QA_${new Date().toISOString().slice(0,10)}`;
         const inputFileName = prompt("Enter file name:",defaultFileName);
-        if (!inputFileName){
+        if (!inputFileName || isOperationCancelled()){
             return;
         }
         const fileName = inputFileName.endsWith(".xlsx")? inputFileName: `${inputFileName}.xlsx`;
         XLSX.writeFile(workbook,fileName);
         console.log("[EXPORT] Complete");
     }finally{
+        const wasCancelled = isOperationCancelled();
         hideImportOverlay();
         console.groupEnd();
+        if (wasCancelled){
+            alert("Export cancelled. No workbook was saved.");
+        }
     }
 }
 

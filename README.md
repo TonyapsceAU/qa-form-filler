@@ -74,5 +74,4 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Known Bug:
 
 ## road map
-- For longer operations, include a Cancel option where feasible.
 - Improve import feedback. Summarize which files were imported, replaced, skipped, or rejected—and why—rather than showing only totals.

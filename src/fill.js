@@ -6,6 +6,9 @@ async function fillAll(importRows,fileName){
     console.groupCollapsed("[NAVIGATION]");
     showProgressOverlay("Navigating to form...");
     try{
+        if (isOperationCancelled()){
+            return;
+        }
         // await new Promise(resolve => setTimeout(resolve,50));
         const menuButton = findMenuButton();
         if(menuButton){//menu button only apper outside
@@ -13,8 +16,14 @@ async function fillAll(importRows,fileName){
             updateOperationProgress(0,1,"Opening form navigation...");
             await clickMenuButton();//navigate to main manue
         }
+        if (isOperationCancelled()){
+            return;
+        }
         if(DEBUG.NAVIGATION){console.log("Step 1)Waiting for navigation");}
         await waitForMenuRender();
+        if (isOperationCancelled()){
+            return;
+        }
         if(DEBUG.NAVIGATION){console.log("Step 2)Navigation Info:",getNavigationInfo());}
         if(DEBUG.NAVIGATION){console.log("Step 3)scan form");}
         const pages = getAllPages(getNavigationInfo());
@@ -23,6 +32,9 @@ async function fillAll(importRows,fileName){
         if(pages.length){
             updateOperationProgress(0,pages.length,`Navigating to ${pages[0].title}...`);
             const firstPageOpened = await openPage(pages[0].title);
+            if (isOperationCancelled()){
+                return;
+            }
             if (!firstPageOpened){
                 throw new Error(`Unable to open page "${pages[0].title}" during import.`);
             }
@@ -33,17 +45,29 @@ async function fillAll(importRows,fileName){
             const startTime = Date.now();
             try{
                 for(let pageIndex = 0; pageIndex < pages.length; pageIndex++){
+                    if (isOperationCancelled()){
+                        break;
+                    }
                     console.log("[NAVIGATION]","Filling Page With",importRows);
                     updateOperationProgress(pageIndex,pages.length,`Filling page ${pageIndex + 1}/${pages.length}: ${pages[pageIndex].title}`);
                     await fillImportedRows(importRows[pageIndex].importRows,fileName);
+                    if (isOperationCancelled()){
+                        break;
+                    }
                     updateOperationProgress(pageIndex + 1,pages.length,`Completed page ${pageIndex + 1}/${pages.length}: ${pages[pageIndex].title}`);
                     if(pageIndex < pages.length - 1){
                         updateOperationProgress(pageIndex + 1,pages.length,`Navigating to page ${pageIndex + 2}/${pages.length}: ${pages[pageIndex + 1].title}`);
                         const nextPageOpened = await clickNextPage();
+                        if (isOperationCancelled()){
+                            break;
+                        }
                         if (!nextPageOpened){
                             throw new Error(`Unable to continue from page "${pages[pageIndex].title}" during import.`);
                         }
                         await confirmPageChange();
+                        if (isOperationCancelled()){
+                            break;
+                        }
                         await waitForPageRender();
                     }
                 }
@@ -60,11 +84,17 @@ async function fillAll(importRows,fileName){
                 repeatCounts:getCurrentRepeatCounts(),
                 durationMs: Date.now() - startTime
             });
-            alert(`Excel Import Complete (${importRows.length} import Page)`);
+            if (!isOperationCancelled()){
+                alert(`Excel Import Complete (${importRows.length} import Page)`);
+            }
         }
     }finally{
+        const wasCancelled = isOperationCancelled();
         console.groupEnd();
         hideImportOverlay();
+        if (wasCancelled){
+            alert("Operation cancelled. Some changes may already have been applied.");
+        }
     }
 }
 
@@ -76,7 +106,13 @@ async function fillPage(importRows,fileName){
     showImportOverlay();
     await new Promise(resolve =>setTimeout(resolve,50));
     try{
+        if (isOperationCancelled()){
+            return;
+        }
         await fillImportedRows(importRows[0].importRows,fileName);
+        if (isOperationCancelled()){
+            return;
+        }
         await new Promise(resolve =>setTimeout(resolve,50));
         console.log("[IMPORT] Complete",{
             rows:importRows.length,
@@ -84,7 +120,9 @@ async function fillPage(importRows,fileName){
             repeatCounts:getCurrentRepeatCounts(),
             durationMs: Date.now() - startTime
         });
-        alert(`Excel Import Complete (${importRows.length} import Rows)`);
+        if (!isOperationCancelled()){
+            alert(`Excel Import Complete (${importRows.length} import Rows)`);
+        }
 
         //Validation Check
         if(DEBUG.ValidationCheck){
@@ -109,33 +147,59 @@ async function fillPage(importRows,fileName){
         console.error("[IMPORT] Failed",error);
         throw error;
     }finally{
+        const wasCancelled = isOperationCancelled();
         console.groupEnd();
         if (!keepOverlayOpen){
             hideImportOverlay();
+        }
+        if (wasCancelled){
+            alert("Operation cancelled. Some changes may already have been applied.");
         }
     }
 }
 
 async function fillImportedRows(importRows,fileName){
+    if (isOperationCancelled()){
+        return;
+    }
     // Synchronization
     console.groupCollapsed("[REPEAT] Synchronization");
 
     // Synchronization - Expantion
     if(DEBUG.REPEAT){console.log("[REPEAT] Before",getCurrentRepeatCounts());}
     await expandRepeatSections(importRows);
-    await new Promise(resolve =>setTimeout(resolve,2000));
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return;
+    }
+    await waitForOperationDelay(2000);
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return;
+    }
     if(DEBUG.REPEAT){console.log("[REPEAT] After Expansion",getCurrentRepeatCounts());}
     // return;
 
     // Synchronization - Removeal
     await removeExtraRepeatSections(importRows);
-    await new Promise(resolve =>setTimeout(resolve,1000));
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return;
+    }
+    await waitForOperationDelay(1000);
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return;
+    }
     if(DEBUG.REPEAT){console.log("[REPEAT] After Csleanup",getCurrentRepeatCounts());}
     console.groupEnd();
     // return ;
     
     updateImportProgress(0,importRows.length,"Preparing Field Import...");
     await fillAllVisibleFields(importRows);
+    if (isOperationCancelled()){
+        return;
+    }
     console.log("[FILL] Initial Pass Complete",{
         fields: getIndexedFields().length,repeatCounts:getCurrentRepeatCounts()
     });
@@ -146,6 +210,9 @@ async function fillImportedRows(importRows,fileName){
         console.log("[FILL] Planning",{importRows: importRows.length,fields: initialFieldCount,maxfillPasses});
         let passIndex=0;
         while(passIndex<(Math.max(0,importRows.length - getIndexedFields().length))){//Expansion Passes + Stabilization + Sync 
+            if (isOperationCancelled()){
+                break;
+            }
             await fillAllVisibleFields(importRows);
             passIndex++
             console.log(`[FILL] Pass ${passIndex}`,{
@@ -161,6 +228,9 @@ async function fillAllVisibleFields(importRows){
     console.log("Repeat Counts:",getCurrentRepeatCounts());
     const repeatFieldPositions = getImportedRepeatFieldPositions(importRows);
     for(let rowIndex = 0; rowIndex < importRows.length; rowIndex++){
+        if (isOperationCancelled()){
+            break;
+        }
         try{
             const fieldElements = getIndexedFields();
             const importRow = importRows[rowIndex];
@@ -192,6 +262,10 @@ async function fillAllVisibleFields(importRows){
                 const fileName = String(value).trim();
                 console.log("Excel Value:",fileName);
                 const file = await getSupportFile(fileName);
+                if (isOperationCancelled()){
+                    console.groupEnd();
+                    break;
+                }
                 if (!file){
                     console.warn("Support file not found:",fileName);
                     console.groupEnd();
@@ -212,6 +286,9 @@ async function fillAllVisibleFields(importRows){
                 }
                 console.log("files length",fieldElement.files.length);       
                 console.groupEnd();
+                if (isOperationCancelled()){
+                    break;
+                }
                 continue;
             }
 
@@ -262,6 +339,9 @@ async function fillAllVisibleFields(importRows){
                     
                     // 2. 等待選項渲染
                     await new Promise(resolve => setTimeout(resolve, 300));
+                    if (isOperationCancelled()){
+                        break;
+                    }
                     
                     const targetValue = String(value).trim();
                     
@@ -290,11 +370,17 @@ async function fillAllVisibleFields(importRows){
                             // 每次往下滾動固定高度（例如 150px），讓虛擬列表渲染下一批項目
                             virtualHolder.scrollTop += 150;
                             await new Promise(resolve => setTimeout(resolve, 100)); // 等待新節點掛載
+                            if (isOperationCancelled()){
+                                break;
+                            }
                         } else {
                             break; // 如果不是虛擬列表就跳出
                         }
                     }
 
+                    if (isOperationCancelled()){
+                        break;
+                    }
                     if (targetOption) {
                         // 5. 確保目標選項滾動到可視區並發送完整滑鼠事件
                         targetOption.scrollIntoView({ block: 'nearest' });
@@ -304,6 +390,9 @@ async function fillAllVisibleFields(importRows){
                         
                         // 6. 收合選單
                         await new Promise(resolve => setTimeout(resolve, 150));
+                        if (isOperationCancelled()){
+                            break;
+                        }
                         fieldElement.blur();
                         selectSelector.blur();
                         document.body.click();
@@ -318,6 +407,9 @@ async function fillAllVisibleFields(importRows){
             // Searchable Select
             if (isSearchableAntSelect){
                 await fillSearchableAntSelect(fieldElement,value);
+                if (isOperationCancelled()){
+                    break;
+                }
                 continue;
             }
 
@@ -394,6 +486,9 @@ async function fillSearchableAntSelect(fieldElement,value){
     let dropdown;
     let option;
     for (let attempt = 0; attempt < 20; attempt++){
+        if (isOperationCancelled()){
+            return;
+        }
         dropdown = getDropdown();
         const options = [...(dropdown?.querySelectorAll(".ant-select-item-option") || [])];
         option = options.find(candidate =>
@@ -411,6 +506,9 @@ async function fillSearchableAntSelect(fieldElement,value){
         console.warn("[SELECT] Option Not Found:",targetValue);
         return;
     }
+    if (isOperationCancelled()){
+        return;
+    }
 
     option.scrollIntoView?.({block:"nearest"});
     option.dispatchEvent(new MouseEvent("mousedown",{bubbles:true}));
@@ -426,12 +524,21 @@ async function fillSearchableAntSelect(fieldElement,value){
     };
 
     for (let attempt = 0; attempt < 10 && !isCommitted(); attempt++){
+        if (isOperationCancelled()){
+            return;
+        }
         await new Promise(resolve => setTimeout(resolve,100));
+    }
+    if (isOperationCancelled()){
+        return;
     }
     if (!isCommitted()){
         fieldElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
         fieldElement.dispatchEvent(new KeyboardEvent("keyup",{key:"Enter",bubbles:true}));
         for (let attempt = 0; attempt < 10 && !isCommitted(); attempt++){
+            if (isOperationCancelled()){
+                return;
+            }
             await new Promise(resolve => setTimeout(resolve,100));
         }
     }

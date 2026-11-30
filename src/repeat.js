@@ -346,6 +346,10 @@ function findAddButton(repeatGroup, repeatSection = "", repeatList = "", fieldIn
 
 async function expandRepeatSections(importRows){
     console.groupCollapsed("[REPEAT] Expansion");
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return false;
+    }
     const requiredRepeatCounts = getRepeatRequirements(importRows);
     const requiredEntries = Object.entries(requiredRepeatCounts);
     const initialCounts = new Map(requiredEntries.map(([repeatKey,requirement]) => [
@@ -364,10 +368,16 @@ async function expandRepeatSections(importRows){
         totalRows ? `Expanding repeat sections (0/${totalRows} rows)...` : "No repeat rows need expansion."
     );
     while (pendingRequirements.length){
+        if (isOperationCancelled()){
+            break;
+        }
         let expandedThisPass = false;
         const deferredRequirements = [];
 
         for (const [repeatKey, requirement] of pendingRequirements){
+            if (isOperationCancelled()){
+                break;
+            }
             const {repeatGroup, repeatSection, repeatList, fieldIndex, repeatIndex} = requirement;
             let currentRepeatCount = getCurrentRepeatCount(repeatKey,requirement);
             const label = repeatGroup || repeatList || repeatSection || "repeat group";
@@ -382,6 +392,9 @@ async function expandRepeatSections(importRows){
 
             const initialCount = currentRepeatCount;
             while (currentRepeatCount < repeatIndex){
+                if (isOperationCancelled()){
+                    break;
+                }
                 const addButton = findAddButton(
                     repeatGroup,
                     repeatSection,
@@ -403,6 +416,9 @@ async function expandRepeatSections(importRows){
                     currentRepeatCount,
                     requirement
                 );
+                if (isOperationCancelled()){
+                    break;
+                }
                 if (nextCount === null){
                     console.warn("[WARN] Repeat count did not increase after clicking add",{
                         repeatGroup,
@@ -445,6 +461,10 @@ async function expandRepeatSections(importRows){
         }
         pendingRequirements = deferredRequirements;
     }
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return false;
+    }
     const remainingRows = requiredEntries.reduce((total,[repeatKey,requirement]) =>
         total + Math.max(
             0,
@@ -460,6 +480,7 @@ async function expandRepeatSections(importRows){
     );
     console.log("[REPEAT] Expansion Complete",getCurrentRepeatCounts());
     console.groupEnd();
+    return true;
 }
 
 function getCurrentRepeatCount(repeatKey,requirement){
@@ -499,6 +520,9 @@ function getCurrentRepeatCount(repeatKey,requirement){
 async function waitForRepeatCountIncrease(repeatKey,currentCount,requirement,timeoutMs = 3000){
     const startTime = Date.now();
     while (Date.now() - startTime < timeoutMs){
+        if (isOperationCancelled()){
+            return null;
+        }
         await new Promise(resolve => setTimeout(resolve,100));
         const updatedCount = getCurrentRepeatCount(repeatKey,requirement);
         if (updatedCount > currentCount){
@@ -615,6 +639,10 @@ function findRemoveButton2(repeatGroup){
 
 async function removeExtraRepeatSections(importRows){
     console.groupCollapsed("[REPEAT] Cleanup");
+    if (isOperationCancelled()){
+        console.groupEnd();
+        return false;
+    }
     const requiredRepeatCounts = getRepeatRequirements(importRows);
     const requiredEntries = Object.entries(requiredRepeatCounts);
     const totalRows = requiredEntries.reduce((total,[repeatKey,requirement]) =>
@@ -632,6 +660,10 @@ async function removeExtraRepeatSections(importRows){
     );
     console.log("[REPEAT] Current Counts",getCurrentRepeatCounts());
     for (const [repeatKey, requirement] of Object.entries(requiredRepeatCounts)){
+        if (isOperationCancelled()){
+            console.groupEnd();
+            return false;
+        }
         const {repeatGroup, repeatSection, repeatList, repeatIndex: requiredCount} = requirement;
         const currentCount = getCurrentRepeatCount(repeatKey,requirement);
         const extraCount = currentCount - requiredCount;
@@ -646,6 +678,10 @@ async function removeExtraRepeatSections(importRows){
         }
         let removedCount = 0;
         for (let index = 0; index < extraCount; index++){
+            if (isOperationCancelled()){
+                console.groupEnd();
+                return false;
+            }
             const beforeCount = getCurrentRepeatCount(repeatKey,requirement);
             if (beforeCount <= requiredCount){
                 break;
@@ -667,6 +703,10 @@ async function removeExtraRepeatSections(importRows){
                 beforeCount,
                 requirement
             );
+            if (isOperationCancelled()){
+                console.groupEnd();
+                return false;
+            }
             if (nextCount === null){
                 console.warn("[WARN] Repeat count did not decrease after clicking remove",{
                     repeatGroup,
@@ -703,11 +743,15 @@ async function removeExtraRepeatSections(importRows){
     );
     console.log("[REPEAT] Cleanup Complete",getCurrentRepeatCounts());
     console.groupEnd();
+    return true;
 }
 
 async function waitForRepeatCountDecrease(repeatKey,currentCount,requirement,timeoutMs = 3000){
     const startTime = Date.now();
     while (Date.now() - startTime < timeoutMs){
+        if (isOperationCancelled()){
+            return null;
+        }
         await new Promise(resolve => setTimeout(resolve,100));
         const updatedCount = getCurrentRepeatCount(repeatKey,requirement);
         if (updatedCount < currentCount){

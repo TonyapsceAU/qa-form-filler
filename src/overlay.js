@@ -2,6 +2,8 @@ function showImportOverlay(){
     showProgressOverlay("Importing Excel...");
 }
 
+let operationCancelled = false;
+
 function showProgressOverlay(statusText){
     if (document.getElementById(IMPORT_OVERLAY_ID)){
         updateOperationProgress(0,1,statusText);
@@ -48,6 +50,22 @@ function showProgressOverlay(statusText){
                 ">
                 0%
             </div>
+            <button
+                id="qa-import-cancel"
+                type="button"
+                style="
+                    display:block;
+                    margin:12px auto 0;
+                    padding:6px 16px;
+                    border:0;
+                    border-radius:4px;
+                    background:#b91c1c;
+                    color:white;
+                    font:inherit;
+                    cursor:pointer;
+                ">
+                Cancel
+            </button>
         </div>
     `;
 
@@ -62,13 +80,47 @@ function showProgressOverlay(statusText){
     `;
 
     document.body.appendChild(overlayElement);
+    operationCancelled = false;
+    overlayElement.querySelector("#qa-import-cancel")
+        ?.addEventListener("click",cancelCurrentOperation);
     updateOperationProgress(0,1,statusText);
+}
+
+function cancelCurrentOperation(){
+    if (operationCancelled){
+        return;
+    }
+    operationCancelled = true;
+    const cancelButton = document.getElementById("qa-import-cancel");
+    if (cancelButton){
+        cancelButton.disabled = true;
+        cancelButton.textContent = "Cancelling...";
+    }
+    const statusElement = document.getElementById("qa-import-status");
+    if (statusElement){
+        statusElement.textContent = "Cancelling operation...";
+    }
+}
+
+function isOperationCancelled(){
+    return operationCancelled;
+}
+
+async function waitForOperationDelay(durationMs){
+    const endTime = Date.now() + durationMs;
+    while (!operationCancelled && Date.now() < endTime){
+        await new Promise(resolve =>
+            setTimeout(resolve,Math.min(100,endTime - Date.now()))
+        );
+    }
+    return !operationCancelled;
 }
 
 function hideImportOverlay(){
     document
         .getElementById(IMPORT_OVERLAY_ID)
         ?.remove();
+    operationCancelled = false;
 }
 
 function updateImportProgress(current,total,statusText = "Importing Excel..."){
@@ -93,7 +145,9 @@ function updateOperationProgress(current,total,statusText){
     const percentage = Math.round((safeCurrent / safeTotal) * 100);
     progressBar.style.width = `${percentage}%`;
     progressText.textContent = `${percentage}% (${safeCurrent}/${safeTotal})`;
-    statusElement.textContent = statusText;
+    statusElement.textContent = operationCancelled
+        ? "Cancelling operation..."
+        : statusText;
 }
 
 function showValidationError(fileName,report){

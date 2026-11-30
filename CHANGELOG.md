@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.12 - Cancel long-running operations
+
+### Improved
+
+- Add a Cancel control to the page progress overlay for fill and export operations.
+- Stop between safe processing steps and report that partial form changes may remain after cancellation.
+
 ## v2.0.11 - Prevent overlapping popup operations
 
 ### Fixed

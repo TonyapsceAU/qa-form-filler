@@ -62,6 +62,11 @@ function getNavigationInfo(){
 async function waitForMenuRender(){
     return new Promise(resolve => {
         const interval = setInterval(() => {
+            if (isOperationCancelled()){
+                clearInterval(interval);
+                resolve(false);
+                return;
+            }
             console.log("[NAVIGATION]","Waiting...");
             const navigationInfo = getNavigationInfo();
             let found = false;
@@ -76,13 +81,16 @@ async function waitForMenuRender(){
             }
             clearInterval(interval);
             console.log("[NAVIGATION]","Ready");
-            resolve();
+            resolve(true);
         },500);
     });
 }
 
 async function openPage(title){
-    await waitForMenuRender()
+    const menuReady = await waitForMenuRender();
+    if (!menuReady || isOperationCancelled()){
+        return false;
+    }
     const pages = getAllPages(getNavigationInfo());
     console.log("[PAGES]",pages);
     const page = pages.find(page =>page.title === title);
@@ -113,17 +121,19 @@ async function clickNextPage(){
     }
     console.log("[NAVIGATION]","Click Next");
     nextButton.click();
-    await waitForPageRender();
-    return true;
+    return await waitForPageRender();
 }
 
 async function waitForPageRender(){
-    return new Promise(resolve => {
-        setTimeout(() => {
-            console.log("[NAVIGATION]","Render Complete");
-            resolve();
-        },1000);
-    });
+    const startTime = Date.now();
+    while (Date.now() - startTime < 1000){
+        if (isOperationCancelled()){
+            return false;
+        }
+        await new Promise(resolve => setTimeout(resolve,100));
+    }
+    console.log("[NAVIGATION]","Render Complete");
+    return !isOperationCancelled();
 }
 
 function findMenuButton(){
@@ -145,8 +155,7 @@ async function clickMenuButton(){
     }
     console.log("[NAVIGATION]","Opening Menu");
     menuButton.click();
-    await waitForMenuRender();
-    return true;
+    return await waitForMenuRender();
 }
 
 async function confirmPageChange(){
@@ -160,12 +169,16 @@ async function confirmPageChange(){
     //conferm save
     const startTime = Date.now();
     while(Date.now() - startTime < 10000){
+        if (isOperationCancelled()){
+            return false;
+        }
         const okButton = [...document.querySelectorAll("button")]
             .find(button => button.textContent.trim() === "OK");
         if (okButton){
             okButton.click();
-            return;
+            return true;
         }
         await new Promise(resolve => setTimeout(resolve,500));
     }
+    return !isOperationCancelled();
 }
