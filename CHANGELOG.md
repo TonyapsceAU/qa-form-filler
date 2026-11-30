@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.11 - Prevent overlapping popup operations
+
+### Fixed
+
+- Disable all popup buttons and ignore further operations while an action is running, preventing form fills and exports from overlapping.
+
+## v2.0.10 - Prevent duplicate popup actions
+
+### Improved
+
+- Disable action buttons while their async operation is running, then restore them even if it fails.
+
 ## v2.0.9 - Compact popup controls
 
 ### Improved

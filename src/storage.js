@@ -68,23 +68,23 @@ function createTestCaseRow(testCase){
     `;
     const loadButton = row.querySelector(".load-test-case");
     loadButton.addEventListener(
-        "click",async () => {
+        "click",() => withDisabledButton(loadButton,async () => {
             loadTestCase(testCase);
             await renderTestCaseList();
-        }
+        })
     );
 
     const deleteButton = row.querySelector(".delete-test-case");
     deleteButton.addEventListener(
         "click",
-        async () => {
+        () => withDisabledButton(deleteButton,async () => {
             if (!confirm(`Delete "${testCase.fileName}" ?`)){
                 return;
             }
             await deleteTestCase(testCase.fileName);
             await renderTestCaseList();
 
-        }
+        })
     );
     return row;
 }
@@ -242,7 +242,7 @@ function createSupportFileRow(file){
     const previewButton = row.querySelector(".preview-support-file");
     previewButton.addEventListener(
         "click",
-        async () => {
+        () => withDisabledButton(previewButton,async () => {
             console.log("[SUPPORT FILE] Preview:",file.name);
             const supportFile =await getSupportFile(file.name);
             if (!supportFile){
@@ -251,19 +251,19 @@ function createSupportFileRow(file){
             }
             const url =URL.createObjectURL(supportFile);
             window.open(url,"_blank");
-        }
+        })
     );
 
     const deleteButton = row.querySelector(".delete-support-file");
     deleteButton.addEventListener(
         "click",
-        async () => {
+        () => withDisabledButton(deleteButton,async () => {
             if (!confirm(`Delete "${file.name}" ?`)){
                 return;
             }
             await deleteSupportFile(file.name);
             await renderSupportFileList();
-        }
+        })
     );
 
     return row;

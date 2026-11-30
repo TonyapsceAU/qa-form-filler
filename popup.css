@@ -35,6 +35,12 @@ button:active{
     transform:scale(.98);
 }
 
+button:disabled{
+    opacity:.6;
+    cursor:wait;
+    transform:none;
+}
+
 pre{
     background:white;
     border:1px solid #e2e8f0;

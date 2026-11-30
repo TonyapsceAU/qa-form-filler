@@ -24,47 +24,47 @@ document.addEventListener(
         
         scanBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(scanBtn,async () => {
                 const result = await sendMessageToTab({action: ACTIONS.SCAN_FORM});
                 if (result){
                     renderScanResults(result.response,result.tab.id);
                 }
-            }
+            })
         );
         
         importBtn.addEventListener("click",() => {importFileInput.click();});
 
         highlightModeBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(highlightModeBtn,async () => {
                 await sendMessageToTab({action: ACTIONS.HIGHLIGHT_FORM});
-            }
+            })
         );
 
         clearHighlightBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(clearHighlightBtn,async () => {
                 await sendMessageToTab({action: ACTIONS.CLEAR_HIGHLIGHT});
-            }
+            })
         );
 
         exportAllBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(exportAllBtn,async () => {
                 await sendMessageToTab({action: ACTIONS.EXPORT_ALL_EXCEL});
-            }
+            })
         );
 
         exportCurretnBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(exportCurretnBtn,async () => {
                 await sendMessageToTab({action: ACTIONS.EXPORT_CURRENT_EXCEL});
-            }
+            })
         );
 
         importFileInput.addEventListener(
             "change",
-            async (e) => {
+            (e) => withDisabledButton(importBtn,async () => {
                 const files = [...e.target.files];
                 if (files.length === 0) {
                     return;
@@ -127,12 +127,12 @@ document.addEventListener(
                     `);
                 }
                 e.target.value = "";
-            }
+            })
         );
 
         fillCurBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(fillCurBtn,async () => {
                 if (!loadedImportRows || loadedImportRows.length === 0){
                     alert("Please load an Excel file first.");
                     return;
@@ -143,12 +143,12 @@ document.addEventListener(
                     fileName: loadedFileName
                 });
 
-            }
+            })
         );
 
         fillAllBtn.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(fillAllBtn,async () => {
                 if (!loadedImportRows || loadedImportRows.length === 0){
                     alert("Please load an Excel file first.");
                     return;
@@ -159,7 +159,7 @@ document.addEventListener(
                     fileName: loadedFileName
                 });
 
-            }
+            })
         );
 
         await renderTestCaseList();
@@ -168,6 +168,31 @@ document.addEventListener(
 
 async function getCurrentTab(){
     return await chrome.tabs.query({active: true,currentWindow: true});
+}
+
+let popupOperationInProgress = false;
+
+async function withDisabledButton(button,operation){
+    if (popupOperationInProgress || button.disabled){
+        return;
+    }
+
+    popupOperationInProgress = true;
+    const buttons = [...document.querySelectorAll("button")];
+    const previousDisabledStates = buttons.map(actionButton => actionButton.disabled);
+    buttons.forEach(actionButton => {
+        actionButton.disabled = true;
+    });
+    button.setAttribute("aria-busy","true");
+    try{
+        await operation();
+    }finally{
+        buttons.forEach((actionButton,index) => {
+            actionButton.disabled = previousDisabledStates[index];
+        });
+        button.removeAttribute("aria-busy");
+        popupOperationInProgress = false;
+    }
 }
 
 async function sendMessageToTab(message,tabId){
@@ -244,13 +269,13 @@ function renderScanResults(scanResults,tabId){
         highlightButton.style.marginTop = "4px";
         highlightButton.addEventListener(
             "click",
-            async () => {
+            () => withDisabledButton(highlightButton,async () => {
                 console.log("Highlight clicked",fieldInfo);
                 await sendMessageToTab(
                     {action: ACTIONS.HIGHLIGHT_FORM,fieldInfo},
                     tabId
                 );
-            }
+            })
         );
         resultRow.appendChild(highlightButton);
         resultContainer.appendChild(resultRow);
