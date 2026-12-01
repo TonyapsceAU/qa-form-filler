@@ -60,6 +60,18 @@ function getNavigationInfo(){
 }
 
 async function waitForMenuRender(){
+    const isMenuReady = () => {
+        const navigationInfo = getNavigationInfo();
+        return navigationInfo?.type === "structured" ||
+            (navigationInfo?.type === "section" && navigationInfo.buttons.length > 0);
+    };
+    if (isOperationCancelled()){
+        return false;
+    }
+    if (isMenuReady()){
+        return true;
+    }
+
     return new Promise(resolve => {
         const interval = setInterval(() => {
             if (isOperationCancelled()){
@@ -67,22 +79,12 @@ async function waitForMenuRender(){
                 resolve(false);
                 return;
             }
-            console.log("[NAVIGATION]","Waiting...");
-            const navigationInfo = getNavigationInfo();
-            let found = false;
-            if (navigationInfo?.type ==="structured"){
-                found = true;
+            if (isMenuReady()){
+                clearInterval(interval);
+                console.log("[NAVIGATION]","Ready");
+                resolve(true);
             }
-            if (navigationInfo?.type ==="section" && navigationInfo.buttons.length){
-                found = true;
-            }
-            if (!found){
-                return;
-            }
-            clearInterval(interval);
-            console.log("[NAVIGATION]","Ready");
-            resolve(true);
-        },500);
+        },100);
     });
 }
 
@@ -99,8 +101,7 @@ async function openPage(title){
         return false;
     }
     console.log("[NAVIGATION]","Opening:",page.part,page.title);
-    page.button.click();
-    return true;
+    return await waitForPageRender(() => page.button.click());
 }
 
 function findNextButton(){
@@ -120,20 +121,55 @@ async function clickNextPage(){
         return false;
     }
     console.log("[NAVIGATION]","Click Next");
-    nextButton.click();
-    return await waitForPageRender();
+    return await waitForPageRender(() => nextButton.click());
 }
 
-async function waitForPageRender(){
-    const startTime = Date.now();
-    while (Date.now() - startTime < 1000){
-        if (isOperationCancelled()){
-            return false;
-        }
-        await new Promise(resolve => setTimeout(resolve,100));
+async function waitForPageRender(trigger){
+    if (isOperationCancelled()){
+        return false;
     }
-    console.log("[NAVIGATION]","Render Complete");
-    return !isOperationCancelled();
+
+    return new Promise(resolve => {
+        let settled = false;
+        let quietTimer;
+        const observer = new MutationObserver(() => {
+            clearTimeout(quietTimer);
+            quietTimer = setTimeout(() => finish(true),250);
+        });
+        const timeout = setTimeout(() => finish(true),1000);
+        const cancellationInterval = setInterval(() => {
+            if (isOperationCancelled()){
+                finish(false);
+            }
+        },50);
+        const finish = ready => {
+            if (settled){
+                return;
+            }
+            settled = true;
+            observer.disconnect();
+            clearTimeout(quietTimer);
+            clearTimeout(timeout);
+            clearInterval(cancellationInterval);
+            if (ready){
+                console.log("[NAVIGATION]","Render Complete");
+            }
+            resolve(ready && !isOperationCancelled());
+        };
+
+        observer.observe(document.body,{
+            childList:true,
+            subtree:true,
+            characterData:true,
+            attributes:true
+        });
+        try{
+            trigger?.();
+        }catch(error){
+            finish(false);
+            throw error;
+        }
+    });
 }
 
 function findMenuButton(){
@@ -175,8 +211,7 @@ async function confirmPageChange(){
         const okButton = [...document.querySelectorAll("button")]
             .find(button => button.textContent.trim() === "OK");
         if (okButton){
-            okButton.click();
-            return true;
+            return await waitForPageRender(() => okButton.click());
         }
         await new Promise(resolve => setTimeout(resolve,500));
     }

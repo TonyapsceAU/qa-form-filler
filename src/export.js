@@ -52,7 +52,6 @@ async function exportAllToExcel(){
         if (!firstPageOpened){
             throw new Error(`Unable to open page "${pages[0].title}" during export.`);
         }
-        await waitForPageRender();
         const pageData = [];
         const workbook = XLSX.utils.book_new();
         for(let index = 0; index < pages.length; index++){
@@ -85,7 +84,6 @@ async function exportAllToExcel(){
                 if (isOperationCancelled()){
                     return;
                 }
-                await waitForPageRender();
             }
         }
         if (isOperationCancelled()){

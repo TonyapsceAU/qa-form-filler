@@ -11,19 +11,21 @@ async function fillAll(importRows,fileName){
         }
         // await new Promise(resolve => setTimeout(resolve,50));
         const menuButton = findMenuButton();
+        let menuReady = false;
         if(menuButton){//menu button only apper outside
             if(DEBUG.EXPORT){console.log(menuButton);}
             updateOperationProgress(0,1,"Opening form navigation...");
-            await clickMenuButton();//navigate to main manue
+            menuReady = await clickMenuButton();//navigate to main manue
+        }else{
+            menuReady = await waitForMenuRender();
         }
         if (isOperationCancelled()){
             return;
+        }
+        if (!menuReady){
+            throw new Error("Unable to open form navigation before import.");
         }
         if(DEBUG.NAVIGATION){console.log("Step 1)Waiting for navigation");}
-        await waitForMenuRender();
-        if (isOperationCancelled()){
-            return;
-        }
         if(DEBUG.NAVIGATION){console.log("Step 2)Navigation Info:",getNavigationInfo());}
         if(DEBUG.NAVIGATION){console.log("Step 3)scan form");}
         const pages = getAllPages(getNavigationInfo());
@@ -38,8 +40,6 @@ async function fillAll(importRows,fileName){
             if (!firstPageOpened){
                 throw new Error(`Unable to open page "${pages[0].title}" during import.`);
             }
-            await waitForPageRender();
-
             console.log("[IMPORT] Fill Imported Rows",importRows.length,fileName,importRows[0].importRows);
             console.groupCollapsed("[IMPORT] Start");
             const startTime = Date.now();
@@ -68,7 +68,6 @@ async function fillAll(importRows,fileName){
                         if (isOperationCancelled()){
                             break;
                         }
-                        await waitForPageRender();
                     }
                 }
             }catch(error){
@@ -327,87 +326,12 @@ async function fillAllVisibleFields(importRows){
                 fieldElement.classList.contains("ant-select-selection-search-input") &&
                 fieldElement.getAttribute("role") === "combobox";
 
-            // Readonly Ant Select 處理邏輯（支援虛擬列表自動滾動尋找）
-            const isReadonlyAntSelect = isSearchableAntSelect && fieldElement.readOnly;
-
-            if (isReadonlyAntSelect) {
-                const selectContainer = fieldElement.closest(".ant-select");
-                const selectSelector = selectContainer?.querySelector(".ant-select-selector");
-
-                if (selectSelector) {
-                    // 1. 展開下拉選單
-                    selectSelector.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-                    
-                    // 2. 等待選項渲染
-                    await new Promise(resolve => setTimeout(resolve, 300));
-                    if (isOperationCancelled()){
-                        break;
-                    }
-                    
-                    const targetValue = String(value).trim();
-                    
-                    // 3. 尋找虛擬滾動容器（rc-virtual-list-holder）
-                    const listId = fieldElement.getAttribute("aria-controls");
-                    const dropdown = listId 
-                        ? document.getElementById(listId)?.closest(".ant-select-dropdown") 
-                        : document.querySelector(".ant-select-dropdown");
-                        
-                    const virtualHolder = dropdown?.querySelector(".rc-virtual-list-holder");
-                    
-                    let targetOption = null;
-                    let allOptionTexts = new Set();
-
-                    // 4. 滾動尋找機制（若畫面上一開始找不到，就逐步往下滾動載入虛擬列表）
-                    for (let scrollAttempt = 0; scrollAttempt < 10; scrollAttempt++) {
-                        const options = [...(dropdown || document).querySelectorAll(".ant-select-item-option")];
-                        
-                        // 收集目前的選項文字以便除錯
-                        options.forEach(opt => allOptionTexts.add(opt.textContent.trim()));
-                        
-                        targetOption = options.find(opt => opt.textContent.trim() === targetValue);
-                        if (targetOption) break;
-
-                        if (virtualHolder) {
-                            // 每次往下滾動固定高度（例如 150px），讓虛擬列表渲染下一批項目
-                            virtualHolder.scrollTop += 150;
-                            await new Promise(resolve => setTimeout(resolve, 100)); // 等待新節點掛載
-                            if (isOperationCancelled()){
-                                break;
-                            }
-                        } else {
-                            break; // 如果不是虛擬列表就跳出
-                        }
-                    }
-
-                    if (isOperationCancelled()){
-                        break;
-                    }
-                    if (targetOption) {
-                        // 5. 確保目標選項滾動到可視區並發送完整滑鼠事件
-                        targetOption.scrollIntoView({ block: 'nearest' });
-                        targetOption.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-                        targetOption.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-                        targetOption.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-                        
-                        // 6. 收合選單
-                        await new Promise(resolve => setTimeout(resolve, 150));
-                        if (isOperationCancelled()){
-                            break;
-                        }
-                        fieldElement.blur();
-                        selectSelector.blur();
-                        document.body.click();
-                        await new Promise(resolve => setTimeout(resolve, 150));
-                    } else {
-                        console.warn("[SELECT] Option Not Found after scrolling:", targetValue, "Checked options:", [...allOptionTexts]);
-                    }
-                }
-                continue;
-            }
-
-            // Searchable Select
+            // Ant Select, including readonly inputs and virtualized option lists
             if (isSearchableAntSelect){
-                await fillSearchableAntSelect(fieldElement,value);
+                const filled = await fillSearchableAntSelect(fieldElement,value);
+                if (!filled && !isOperationCancelled()){
+                    console.warn("[SELECT] Could not commit imported value:",String(value).trim());
+                }
                 if (isOperationCancelled()){
                     break;
                 }
@@ -507,7 +431,14 @@ async function fillSearchableAntSelect(fieldElement,value){
     const selector = select?.querySelector(".ant-select-selector");
     const targetValue = String(value).trim();
     if (!select || !selector || !targetValue){
-        return;
+        return false;
+    }
+
+    const normalizedTarget = targetValue.toLocaleLowerCase();
+    const getSelectedText = () => [...select.querySelectorAll(".ant-select-selection-item")]
+        .map(item => (item.getAttribute("title") || item.textContent).trim().toLocaleLowerCase());
+    if (getSelectedText().includes(normalizedTarget)){
+        return true;
     }
 
     selector.dispatchEvent(new MouseEvent("mousedown",{bubbles:true}));
@@ -530,27 +461,63 @@ async function fillSearchableAntSelect(fieldElement,value){
                 );
     };
 
-    const normalizedTarget = targetValue.toLocaleLowerCase();
-    const findOption = () => {
+    const readDropdownOptions = () => {
         const dropdown = getDropdown();
-        const options = [...(dropdown?.querySelectorAll(".ant-select-item-option") || [])];
-        return options.find(candidate =>
-            candidate.textContent.trim().toLocaleLowerCase() === normalizedTarget
-        ) || options.find(candidate =>
-            candidate.textContent.trim().toLocaleLowerCase().includes(normalizedTarget)
-        );
+        return {
+            dropdown,
+            options:[...(dropdown?.querySelectorAll(".ant-select-item-option") || [])]
+        };
     };
-    const optionResult = await waitForFillCondition(findOption,2000);
+    const matchesTarget = candidate => {
+        const label = (
+            candidate.querySelector(".ant-select-item-option-content")?.textContent ||
+            candidate.textContent
+        ).trim().toLocaleLowerCase();
+        return label === normalizedTarget;
+    };
+    const findOption = () => {
+        const {options} = readDropdownOptions();
+        return options.find(matchesTarget) || (!fieldElement.readOnly && options.find(candidate =>
+            candidate.textContent.trim().toLocaleLowerCase().includes(normalizedTarget)
+        ));
+    };
+    let optionResult = await waitForFillCondition(findOption,2000);
     if (optionResult.cancelled){
-        return;
+        return false;
     }
-    const option = optionResult.value;
+    let option = optionResult.value;
+
+    for (let attempt = 0; !option && attempt < 20; attempt++){
+        if (isOperationCancelled()){
+            return false;
+        }
+        const {dropdown} = readDropdownOptions();
+        const virtualHolder = dropdown?.querySelector(".rc-virtual-list-holder");
+        if (!virtualHolder){
+            break;
+        }
+        const previousScrollTop = virtualHolder.scrollTop;
+        const scrollDistance = Math.max(150,virtualHolder.clientHeight * 0.8);
+        virtualHolder.scrollTop = Math.min(
+            virtualHolder.scrollHeight,
+            previousScrollTop + scrollDistance
+        );
+        if (virtualHolder.scrollTop === previousScrollTop){
+            break;
+        }
+        optionResult = await waitForFillCondition(findOption,500);
+        if (optionResult.cancelled){
+            return false;
+        }
+        option = optionResult.value;
+    }
+
     if (!option){
         console.warn("[SELECT] Option Not Found:",targetValue);
-        return;
+        return false;
     }
     if (isOperationCancelled()){
-        return;
+        return false;
     }
 
     option.scrollIntoView?.({block:"nearest"});
@@ -558,20 +525,13 @@ async function fillSearchableAntSelect(fieldElement,value){
     option.dispatchEvent(new MouseEvent("mouseup",{bubbles:true}));
     option.dispatchEvent(new MouseEvent("click",{bubbles:true}));
 
-    const isCommitted = () => {
-        return [...select.querySelectorAll(".ant-select-selection-item")]
-            .some(item =>
-                (item.getAttribute("title") || item.textContent).trim().toLocaleLowerCase() ===
-                normalizedTarget
-            );
-    };
-
+    const isCommitted = () => getSelectedText().includes(normalizedTarget);
     let commitResult = await waitForFillCondition(
         () => isCommitted() ? true : null,
         1000
     );
     if (commitResult.cancelled){
-        return;
+        return false;
     }
     if (!commitResult.value){
         fieldElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
@@ -581,15 +541,16 @@ async function fillSearchableAntSelect(fieldElement,value){
             1000
         );
         if (commitResult.cancelled){
-            return;
+            return false;
         }
     }
     if (!commitResult.value){
         console.warn("[SELECT] Option did not commit:",targetValue);
-        return;
+        return false;
     }
 
     fieldElement.blur();
+    return true;
 }
 
 async function waitForFillCondition(condition,timeoutMs){
