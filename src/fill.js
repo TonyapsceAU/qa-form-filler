@@ -227,12 +227,13 @@ async function fillAllVisibleFields(importRows){
     console.groupCollapsed("[FILL]");
     console.log("Repeat Counts:",getCurrentRepeatCounts());
     const repeatFieldPositions = getImportedRepeatFieldPositions(importRows);
+    const fieldCache = createIndexedFieldCache();
     for(let rowIndex = 0; rowIndex < importRows.length; rowIndex++){
         if (isOperationCancelled()){
             break;
         }
         try{
-            const fieldElements = getIndexedFields();
+            const fieldElements = fieldCache.getFields();
             const importRow = importRows[rowIndex];
             // console.log("[FILL] Row",importRow);
             const fieldIndex = Number(importRow[EXPORT_COLUMNS.NO]);
@@ -446,12 +447,59 @@ async function fillAllVisibleFields(importRows){
             console.error("[FILL] Row Failed",{rowIndex,field: importRow?.[EXPORT_COLUMNS.FIELD],error});
         }
     }
+    fieldCache.disconnect();
     console.log("[FILL] Complete",{
         rows: importRows.length,
         fields: getIndexedFields().length,
         repeatCounts: getCurrentRepeatCounts()
     });
     console.groupEnd();
+}
+
+function createIndexedFieldCache(){
+    let fields = getIndexedFields();
+    let isDirty = false;
+    const fieldSelector = 'input, textarea, select, [contenteditable="true"]';
+    const hasIndexedFieldMutation = mutations => mutations.some(mutation =>
+        mutation.type === "attributes" ||
+        [...mutation.addedNodes,...mutation.removedNodes]
+            .some(node => nodeContainsIndexedField(node,fieldSelector))
+    );
+    const observer = new MutationObserver(mutations => {
+        if (hasIndexedFieldMutation(mutations)){
+            isDirty = true;
+        }
+    });
+
+    observer.observe(document.body,{
+        childList:true,
+        subtree:true,
+        attributes:true,
+        attributeFilter:["contenteditable"]
+    });
+
+    return {
+        getFields(){
+            if (hasIndexedFieldMutation(observer.takeRecords())){
+                isDirty = true;
+            }
+            if (isDirty){
+                fields = getIndexedFields();
+                isDirty = false;
+            }
+            return fields;
+        },
+        disconnect(){
+            observer.disconnect();
+        }
+    };
+}
+
+function nodeContainsIndexedField(node,fieldSelector){
+    if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE){
+        return false;
+    }
+    return node.matches?.(fieldSelector) || Boolean(node.querySelector?.(fieldSelector));
 }
 
 async function fillSearchableAntSelect(fieldElement,value){
