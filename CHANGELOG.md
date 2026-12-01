@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.14 - speed up filling process
+Make searchable-select waits responsive in fillSearchableAntSelect
+
 ## v2.0.13 - speed up filling process
 Avoid querying all form fields for every imported row with getIndexedFields
 

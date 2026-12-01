@@ -531,25 +531,20 @@ async function fillSearchableAntSelect(fieldElement,value){
     };
 
     const normalizedTarget = targetValue.toLocaleLowerCase();
-    let dropdown;
-    let option;
-    for (let attempt = 0; attempt < 20; attempt++){
-        if (isOperationCancelled()){
-            return;
-        }
-        dropdown = getDropdown();
+    const findOption = () => {
+        const dropdown = getDropdown();
         const options = [...(dropdown?.querySelectorAll(".ant-select-item-option") || [])];
-        option = options.find(candidate =>
+        return options.find(candidate =>
             candidate.textContent.trim().toLocaleLowerCase() === normalizedTarget
         ) || options.find(candidate =>
             candidate.textContent.trim().toLocaleLowerCase().includes(normalizedTarget)
         );
-        if (option){
-            break;
-        }
-        await new Promise(resolve => setTimeout(resolve,100));
+    };
+    const optionResult = await waitForFillCondition(findOption,2000);
+    if (optionResult.cancelled){
+        return;
     }
-
+    const option = optionResult.value;
     if (!option){
         console.warn("[SELECT] Option Not Found:",targetValue);
         return;
@@ -571,32 +566,78 @@ async function fillSearchableAntSelect(fieldElement,value){
             );
     };
 
-    for (let attempt = 0; attempt < 10 && !isCommitted(); attempt++){
-        if (isOperationCancelled()){
-            return;
-        }
-        await new Promise(resolve => setTimeout(resolve,100));
-    }
-    if (isOperationCancelled()){
+    let commitResult = await waitForFillCondition(
+        () => isCommitted() ? true : null,
+        1000
+    );
+    if (commitResult.cancelled){
         return;
     }
-    if (!isCommitted()){
+    if (!commitResult.value){
         fieldElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
         fieldElement.dispatchEvent(new KeyboardEvent("keyup",{key:"Enter",bubbles:true}));
-        for (let attempt = 0; attempt < 10 && !isCommitted(); attempt++){
-            if (isOperationCancelled()){
-                return;
-            }
-            await new Promise(resolve => setTimeout(resolve,100));
+        commitResult = await waitForFillCondition(
+            () => isCommitted() ? true : null,
+            1000
+        );
+        if (commitResult.cancelled){
+            return;
         }
     }
-    if (!isCommitted()){
+    if (!commitResult.value){
         console.warn("[SELECT] Option did not commit:",targetValue);
         return;
     }
 
     fieldElement.blur();
-    await new Promise(resolve => setTimeout(resolve,150));
+}
+
+async function waitForFillCondition(condition,timeoutMs){
+    if (isOperationCancelled()){
+        return {value:null,cancelled:true};
+    }
+    const initialValue = condition();
+    if (initialValue){
+        return {value:initialValue,cancelled:false};
+    }
+
+    return new Promise(resolve => {
+        let settled = false;
+        let timeoutId;
+        let cancellationIntervalId;
+        const observer = new MutationObserver(checkCondition);
+        const finish = (value,cancelled = false) => {
+            if (settled){
+                return;
+            }
+            settled = true;
+            observer.disconnect();
+            clearTimeout(timeoutId);
+            clearInterval(cancellationIntervalId);
+            resolve({value,cancelled});
+        };
+        const checkCondition = () => {
+            if (isOperationCancelled()){
+                finish(null,true);
+                return;
+            }
+            const value = condition();
+            if (value){
+                finish(value);
+            }
+        };
+
+        observer.observe(document.body,{
+            childList:true,
+            subtree:true,
+            characterData:true,
+            attributes:true,
+            attributeFilter:["title"]
+        });
+        cancellationIntervalId = setInterval(checkCondition,50);
+        timeoutId = setTimeout(() => finish(null),timeoutMs);
+        checkCondition();
+    });
 }
 
 function getImportedRepeatFieldPositions(importRows){
