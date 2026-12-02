@@ -566,13 +566,13 @@ async function waitForFillCondition(condition,timeoutMs){
         let settled = false;
         let timeoutId;
         let cancellationIntervalId;
-        const observer = new MutationObserver(checkCondition);
+        let observer;
         const finish = (value,cancelled = false) => {
             if (settled){
                 return;
             }
             settled = true;
-            observer.disconnect();
+            observer?.disconnect();
             clearTimeout(timeoutId);
             clearInterval(cancellationIntervalId);
             resolve({value,cancelled});
@@ -588,6 +588,7 @@ async function waitForFillCondition(condition,timeoutMs){
             }
         };
 
+        observer = new MutationObserver(checkCondition);
         observer.observe(document.body,{
             childList:true,
             subtree:true,
