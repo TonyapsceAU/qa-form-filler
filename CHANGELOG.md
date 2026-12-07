@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.15 - fix getallpage
+improve section-navigation filter to only allow page button
+
 ## v2.0.14 - speed up filling process
 Make searchable-select waits responsive in fillSearchableAntSelect
 

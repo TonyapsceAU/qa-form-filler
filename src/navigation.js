@@ -26,10 +26,12 @@ function getAllPages(navigationInfo){
         const container = document.querySelectorAll('div[style*="justify-content: space-between"]');
         if(DEBUG.NAVIGATION){console.log("container:",container);}
         container.forEach(item => {
-            const titleElement = item.firstElementChild?.querySelector("div");
-            const button = item.querySelector("button");
+            const pageContent = item.firstElementChild;
+            const titleElement = pageContent?.querySelector("div");
+            const button = pageContent?.querySelector("button");
             const part = titleElement?.textContent.trim();
-            if (!part || !button){
+            const metadata = item.lastElementChild?.textContent.trim();
+            if (!part || !button || !metadata?.startsWith("Last updated:")){
                 return;
             }
             pages.push({
