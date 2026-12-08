@@ -231,6 +231,7 @@ async function fillAllVisibleFields(importRows){
         if (isOperationCancelled()){
             break;
         }
+        await new Promise(resolve => setTimeout(resolve, 100));
         try{
             const fieldElements = fieldCache.getFields();
             const importRow = importRows[rowIndex];
@@ -365,7 +366,6 @@ async function fillAllVisibleFields(importRows){
             if ((rowIndex % 10 === 0) ||(rowIndex === importRows.length - 1)){
                 updateImportProgress(rowIndex + 1,importRows.length,"Filling Form Fields...");
             }
-            await new Promise(resolve => setTimeout(resolve, 100));
         }catch(error){
             const importRow = importRows[rowIndex];
             console.error("[FILL] Row Failed",{rowIndex,field: importRow?.[EXPORT_COLUMNS.FIELD],error});
