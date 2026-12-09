@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.18 - fix fill bug
+
 ## v2.0.17 - Skip disabled fields
 
 ### Improved

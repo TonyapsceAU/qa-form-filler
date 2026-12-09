@@ -231,12 +231,12 @@ async function fillAllVisibleFields(importRows){
         if (isOperationCancelled()){
             break;
         }
+        await new Promise(resolve => setTimeout(resolve, 100));//must excist or else some input are not enable fast enought and will be missed when filling.
         try{
             const importRow = importRows[rowIndex];
             if (isSkippedImportRow(importRow)){
                 continue;
             }
-            await new Promise(resolve => setTimeout(resolve, 100));
             const fieldElements = fieldCache.getFields();
             // console.log("[FILL] Row",importRow);
             const fieldIndex = Number(importRow[EXPORT_COLUMNS.NO]);
