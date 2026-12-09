@@ -57,6 +57,7 @@ const EXPORT_COLUMNS = {
     TYPE: "Type",
     INPUT_TYPE: "Input Type"
 };
+const SKIP_FIELD_MARKER = "Skip";
 const EXPORT_SHEET_NAME = "QA Export";
 
 // APWMS

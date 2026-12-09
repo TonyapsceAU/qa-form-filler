@@ -14,6 +14,9 @@ function validateImportStructure(importRows){
     };
 
     importRows.forEach(importRow => {
+        if (isSkippedImportRow(importRow)){
+            return;
+        }
         const fieldIndex = Number(importRow[EXPORT_COLUMNS.NO]);
         if (Number.isNaN(fieldIndex)){
             return;

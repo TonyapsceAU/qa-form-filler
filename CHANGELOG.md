@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 # Changelog
 
+## v2.0.17 - Skip disabled fields
+
+### Improved
+
+- Mark disabled form controls as `Skip` in both exported type columns and skip those rows during import filling and structure validation.
+
 ## v2.0.16 - fix missed fill input
 
 fix miised fill cause by too short delay after each fill.

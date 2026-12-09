@@ -3,6 +3,7 @@ function collectFormData() {
     const formData = [];
     getIndexedFields()
         .forEach((fieldElement,index) => {
+            const isDisabled = isFieldDisabled(fieldElement);
             formData.push({
                 questionNo: index,
                 section: getGroupLabel(fieldElement),
@@ -11,8 +12,8 @@ function collectFormData() {
                 value: getFieldValue(fieldElement),
                 fieldId: fieldElement.id || "",
                 fieldName: fieldElement.name || "",
-                fieldType: fieldElement.tagName,
-                inputType: fieldElement.type || "",
+                fieldType: isDisabled ? SKIP_FIELD_MARKER : fieldElement.tagName,
+                inputType: isDisabled ? SKIP_FIELD_MARKER : (fieldElement.type || ""),
                 fieldElement
             });
         });

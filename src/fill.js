@@ -231,10 +231,13 @@ async function fillAllVisibleFields(importRows){
         if (isOperationCancelled()){
             break;
         }
-        await new Promise(resolve => setTimeout(resolve, 100));
         try{
-            const fieldElements = fieldCache.getFields();
             const importRow = importRows[rowIndex];
+            if (isSkippedImportRow(importRow)){
+                continue;
+            }
+            await new Promise(resolve => setTimeout(resolve, 100));
+            const fieldElements = fieldCache.getFields();
             // console.log("[FILL] Row",importRow);
             const fieldIndex = Number(importRow[EXPORT_COLUMNS.NO]);
             if (Number.isNaN(fieldIndex)){
@@ -731,23 +734,10 @@ function setQuillEditorValue(fieldElement,value){
 }
 
 function isEditableField(fieldElement){
-    if (!fieldElement){
-        return false;
-    }
-
-    if (fieldElement.disabled){
-        return false;
-    }
-
     // if (fieldElement.readOnly){
     //     return false;
     // }
-
-    if (fieldElement.classList.contains("ant-input-disabled")){
-        return false;
-    }
-
-    return true;
+    return !isFieldDisabled(fieldElement);
 }
 
 function setNativeValue(fieldElement,value){
